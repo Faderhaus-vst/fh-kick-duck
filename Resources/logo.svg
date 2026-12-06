@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- PB-Logo-Muster: dunkle Kachel, Symbol als Strich in der Farbe des Plugins (Strich 12, runde Enden).
+       PB Kick Duck: Schlag (Punkt), Absenkung und Wiederkommen der Duck-Kurve. -->
+  <rect x="4" y="4" width="248" height="248" rx="56" fill="#111111"/>
+  <rect x="4.5" y="4.5" width="247" height="247" rx="55.5" fill="none" stroke="#ffffff" stroke-opacity="0.08"/>
+  <g fill="none" stroke="#5aa9ff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M62 92 V176 C112 176 120 86 194 86"/>
+    <circle cx="62" cy="62" r="4"/>
+  </g>
+</svg>
