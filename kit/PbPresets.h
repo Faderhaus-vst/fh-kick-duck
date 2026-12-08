@@ -85,6 +85,9 @@ namespace pb
         bool deleteUser (const juce::File&);
 
         juce::File getUserFolder() const;
+        /** Ordner für eigene Presets eines Plugins unter <documents>. Liegt dort noch kein Ordner, werden eigene
+            Presets aus dem alten Ordner übernommen (alter Plugin-Name "PB X" oder der jetzige Name). */
+        static juce::File getUserFolder (const juce::File& documents, const juce::String& plugin);
 
         /** Name und Kategorie als Schlüssel (so gespeichert, unabhängig von der Sprache). */
         juce::String getCurrentName() const;
@@ -123,6 +126,33 @@ namespace pb
     };
 
     //==============================================================================
+    /** Preset-Liste als Menü (Standard, Werks-Presets nach Kategorie, eigene Presets, Speichern/Speichern unter/
+        Löschen/Ordner) - von der Alu-Leiste (pb::PresetBar) und der Profi-Linie (pb::pro::PresetCapsule) benutzt.
+        owner: Komponente für Dialoge (Speichern unter, Nachfragen) und deren LookAndFeel. */
+    class PresetMenu
+    {
+    public:
+        PresetMenu (PresetManager&, juce::Component& owner);
+        ~PresetMenu();
+
+        /** Öffnet das Menü (options: Zielbereich, Breite, Zeilenhöhe). onClosed: nach dem Schließen (auch Abbruch).
+            lookAndFeel: für das Menü selbst (nullptr = das des Ziels bzw. Standard). */
+        void show (juce::PopupMenu::Options options, std::function<void()> onClosed = {},
+                   juce::LookAndFeel* lookAndFeel = nullptr);
+
+        /** Dialog "Speichern unter". */
+        void saveAs();
+
+    private:
+        PresetManager& manager;
+        juce::Component::SafePointer<juce::Component> owner;
+        std::unique_ptr<juce::AlertWindow> dialog;
+        std::shared_ptr<PresetMenu*> alive { std::make_shared<PresetMenu*> (this) };
+
+        JUCE_DECLARE_NON_COPYABLE (PresetMenu)
+    };
+
+    //==============================================================================
     /** Preset-Leiste im Alu-Look (Schema §6.9): Pfeiltaste ‹ (erhaben 22 x 26, Radius 5), Preset-Feld (Mulde 26 px,
         Radius 5, Name 13 px SemiBold in readout, Chevron in scale; Klick: Menü, offen mit 2-px-Ring in pc), Pfeiltaste ›.
         Die Komponente ist links und rechts je 5 px breiter als die sichtbare Leiste (Platz für die Schatten) und
@@ -157,14 +187,13 @@ namespace pb
     private:
         void timerCallback() override;
         void languageChanged() override   { applyLanguage (*this); }
-        void saveAs();
         juce::Rectangle<float> wellBounds() const;
 
         PresetManager& manager;
         ds::AluArrowButton prev { false }, next { true };
         juce::String shownText;
         bool shownModified = false, menuOpen = false;
-        std::unique_ptr<juce::AlertWindow> dialog;
+        PresetMenu menu;
         juce::Component::SafePointer<PresetBar> self { this };
 
         JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PresetBar)

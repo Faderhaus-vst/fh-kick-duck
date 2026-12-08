@@ -210,12 +210,33 @@ namespace pb
 
     File PresetManager::getUserFolder() const
     {
-        // Dokumente\Faderhaus\Presets\<Plugin>; eigene Presets aus dem alten Ordner ziehen einmal um
-        const auto docs = File::getSpecialLocation (File::userDocumentsDirectory);
-        const auto folder = docs.getChildFile ("Faderhaus").getChildFile ("Presets").getChildFile (File::createLegalFileName (pluginName));
-        const auto old = docs.getChildFile ("Patchbay").getChildFile ("Presets").getChildFile (File::createLegalFileName (pluginName));
-        if (! folder.isDirectory() && old.isDirectory() && folder.getParentDirectory().createDirectory())
-            old.copyDirectoryTo (folder);
+        return getUserFolder (File::getSpecialLocation (File::userDocumentsDirectory), pluginName);
+    }
+
+    File PresetManager::getUserFolder (const File& docs, const String& plugin)
+    {
+        // Dokumente\Faderhaus\Presets\<Plugin>; eigene Presets aus dem alten Ordner ziehen einmal um.
+        // Die Plugins hießen dort noch "PB X" statt "FH X", darum zuerst den alten Namen prüfen.
+        const auto folder = docs.getChildFile ("Faderhaus").getChildFile ("Presets").getChildFile (File::createLegalFileName (plugin));
+        if (folder.isDirectory())
+            return folder;
+
+        const auto oldPresets = docs.getChildFile ("Patchbay").getChildFile ("Presets");
+        StringArray oldNames;
+        if (plugin.startsWith ("FH "))
+            oldNames.add ("PB " + plugin.substring (3));
+        oldNames.add (plugin);
+
+        for (const auto& name : oldNames)
+        {
+            const auto old = oldPresets.getChildFile (File::createLegalFileName (name));
+            if (old.isDirectory())
+            {
+                if (folder.getParentDirectory().createDirectory())
+                    old.copyDirectoryTo (folder);
+                break;
+            }
+        }
         return folder;
     }
 
@@ -294,7 +315,7 @@ namespace pb
     }
 
     //==============================================================================
-    PresetBar::PresetBar (PresetManager& m) : manager (m)
+    PresetBar::PresetBar (PresetManager& m) : manager (m), menu (m, *this)
     {
         setTooltipKey (prev, "preset.prev.tip");
         setTooltipKey (next, "preset.next.tip");
@@ -314,8 +335,6 @@ namespace pb
     PresetBar::~PresetBar()
     {
         stopTimer();
-        if (dialog != nullptr)
-            dialog->exitModalState (0);
     }
 
     Rectangle<float> PresetBar::wellBounds() const
@@ -403,8 +422,40 @@ namespace pb
 
     void PresetBar::showMenu()
     {
+        const auto field = wellBounds().toNearestInt();
+        const auto target = localAreaToGlobal (Rectangle<int> (field.getX() - 4, jmax (field.getBottom() + 4, getHeight()) - 1,
+                                                               field.getWidth(), 1));
+        menuOpen = true;
+        repaint();
+        menu.show (ds::alu::ledMenu (PopupMenu::Options().withTargetScreenArea (target)
+                                         .withMinimumWidth (ds::aluMetrics::presetMenuW)
+                                         .withMaximumNumColumns (1)
+                                         .withStandardItemHeight (ds::aluMetrics::menuRowH)),
+                   [safe = self]
+                   {
+                       if (auto* bar = safe.getComponent())
+                       {
+                           bar->menuOpen = false;
+                           bar->repaint();
+                       }
+                   });
+    }
+
+    //==============================================================================
+    PresetMenu::PresetMenu (PresetManager& m, Component& o) : manager (m), owner (&o) {}
+
+    PresetMenu::~PresetMenu()
+    {
+        if (dialog != nullptr)
+            dialog->exitModalState (0);
+    }
+
+    void PresetMenu::show (PopupMenu::Options options, std::function<void()> onClosed, LookAndFeel* lookAndFeel)
+    {
         const auto entries = manager.getEntries();
         PopupMenu menu, userMenu;
+        if (lookAndFeel != nullptr)
+            menu.setLookAndFeel (lookAndFeel);
         std::vector<std::pair<String, PopupMenu>> categories;
 
         const auto isCurrent = [this] (const PresetManager::Entry& e)
@@ -471,39 +522,28 @@ namespace pb
             action (deleteId, tr ("preset.delete"), "M5 6h10 M8 6V4h4v2 M6.5 6l1 10h5l1-10", true);
         action (folderId, tr ("preset.openFolder"), "M3 6h5l2 2h7v8H3z", true);
 
-        const auto field = wellBounds().toNearestInt();
-        const auto target = localAreaToGlobal (Rectangle<int> (field.getX() - 4, jmax (field.getBottom() + 4, getHeight()) - 1,
-                                                               field.getWidth(), 1));
-        menuOpen = true;
-        repaint();
-        menu.showMenuAsync (ds::alu::ledMenu (PopupMenu::Options().withTargetScreenArea (target)
-                                                  .withMinimumWidth (ds::aluMetrics::presetMenuW)
-                                                  .withMaximumNumColumns (1)
-                                                  .withStandardItemHeight (ds::aluMetrics::menuRowH)),
-                            [safe = self, entries] (int result)
+        menu.showMenuAsync (options, [alive = std::weak_ptr<PresetMenu*> (alive), entries, onClosed = std::move (onClosed)] (int result)
         {
-            auto* bar = safe.getComponent();
-            if (bar != nullptr)
-            {
-                bar->menuOpen = false;
-                bar->repaint();
-            }
-            if (bar == nullptr || result == 0)
+            if (onClosed)
+                onClosed();
+            const auto locked = alive.lock();
+            if (locked == nullptr || result == 0)
                 return;
-            auto& m = bar->manager;
+            auto* self = *locked;
+            auto& m = self->manager;
             if (result == saveId)
                 m.saveUser (m.getCurrentName());
             else if (result == saveAsId)
-                bar->saveAs();
+                self->saveAs();
             else if (result == deleteId)
             {
                 const auto file = m.getCurrentFile();
-                confirm (bar, tr ("preset.delete.title"),
+                confirm (self->owner.getComponent(), tr ("preset.delete.title"),
                          tr ("preset.delete.question", file.getFileNameWithoutExtension()),
-                         tr ("kit.delete"), [safe, file]
+                         tr ("kit.delete"), [alive, file]
                          {
-                             if (safe != nullptr)
-                                 safe->manager.deleteUser (file);
+                             if (const auto l = alive.lock())
+                                 (*l)->manager.deleteUser (file);
                          });
             }
             else if (result == folderId)
@@ -517,11 +557,12 @@ namespace pb
         });
     }
 
-    void PresetBar::saveAs()
+    void PresetMenu::saveAs()
     {
         dialog = std::make_unique<AlertWindow> (tr ("preset.save.title"), tr ("preset.save.name"),
-                                                MessageBoxIconType::NoIcon, this);
-        dialog->setLookAndFeel (&getLookAndFeel());
+                                                MessageBoxIconType::NoIcon, owner.getComponent());
+        if (auto* o = owner.getComponent())
+            dialog->setLookAndFeel (&o->getLookAndFeel());
         const auto suggestion = manager.currentIsUser() ? manager.getCurrentName()
                                                         : (manager.getCurrentName() == "Standard" ? String() : manager.getCurrentDisplayName());
         dialog->addTextEditor ("name", suggestion);
@@ -530,11 +571,12 @@ namespace pb
         if (auto* editor = dialog->getTextEditor ("name"))
             ds::styleTextEditor (*editor);
 
-        dialog->enterModalState (true, ModalCallbackFunction::create ([safe = self] (int result)
+        dialog->enterModalState (true, ModalCallbackFunction::create ([alive = std::weak_ptr<PresetMenu*> (alive)] (int result)
         {
-            auto* bar = safe.getComponent();
-            if (bar == nullptr || bar->dialog == nullptr)
+            const auto locked = alive.lock();
+            if (locked == nullptr || (*locked)->dialog == nullptr)
                 return;
+            auto* bar = *locked;
             const auto name = bar->dialog->getTextEditorContents ("name").trim();
             bar->dialog->setLookAndFeel (nullptr);
             bar->dialog.reset();
@@ -544,11 +586,11 @@ namespace pb
             const auto file = bar->manager.getUserFolder().getChildFile (File::createLegalFileName (name) + ".pbpreset");
             if (file.existsAsFile() && file != bar->manager.getCurrentFile())
             {
-                confirm (bar, tr ("preset.replace.title"), tr ("preset.replace.question", name),
-                         tr ("kit.replace"), [safe, name]
+                confirm (bar->owner.getComponent(), tr ("preset.replace.title"), tr ("preset.replace.question", name),
+                         tr ("kit.replace"), [alive, name]
                          {
-                             if (safe != nullptr)
-                                 safe->manager.saveUser (name);
+                             if (const auto l = alive.lock())
+                                 (*l)->manager.saveUser (name);
                          });
             }
             else

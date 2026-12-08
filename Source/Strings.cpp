@@ -81,6 +81,18 @@ const pb::i18n::Table& pb::i18n::pluginStrings()
         { "Umgekehrt",                  "Reverse",                      "Umgekehrt" },
 
         // Auslöser
+        // Profi-Linie (kdui in Plugin.cpp)
+        { "label.listen",       "Listen",       "Abhören" },
+        { "label.freq",         "Freq",         "Freq" },
+        { "label.track",        "Track",        "Spur" },
+        { "label.sidechain",    "Sidechain",    "Sidechain" },
+        { "tip.trigger",        "Trigger: Sync = song tempo, MIDI = notes, Audio = kicks at the sidechain",
+                                "Auslöser: Sync = Song-Tempo, MIDI = Noten, Audio = Kicks im Sidechain" },
+        { "label.edited",       "edited",       "bearbeitet" },
+        { "tip.resetEdit",      "Reset: discard your changes and go back to the original curve",
+                                "Zurücksetzen: Änderungen verwerfen, zurück zur Vorlage" },
+        { "tip.tileEdited",     "Curve {0}: {1} (edited - your version is kept, the reset button restores the original)",
+                                "Kurve {0}: {1} (bearbeitet - deine Fassung bleibt, der Zurücksetzen-Knopf holt die Vorlage zurück)" },
         { "label.trigger",      "TRIGGER",      "AUSLÖSER" },
         { "tip.trigger.sync",   "Sync: ducks in time with the song tempo, every {0}. Needs no signal, only a playing song.",
                                 "Sync: duckt im Songtempo, alle {0}. Braucht kein Signal, nur einen laufenden Song." },
@@ -111,10 +123,12 @@ const pb::i18n::Table& pb::i18n::pluginStrings()
                                 "Line: duck curve, marks on top: detected kick / 808. Drag sideways to shift the curve, double-click = no offset.",
                                 "Das echte Signal eines Durchlaufs: hell = Ausgang, blassgelb = Eingang vor dem Ducking, blau = Kick. "
                                 "Linie: Duck-Kurve, Marken oben: erkannte Kick / 808. Waagrecht ziehen verschiebt die Kurve, Doppelklick = kein Versatz." },
-        { "tip.customEdit",     "Your own curve: click = add a point (up to 8), drag a point, double-click or right-click = delete, "
-                                "drag a small ring between two points = bend that part (double-click = straight), Shift + drag = offset.",
-                                "Eigene Kurve: Klick = Punkt setzen (bis 8), Punkt ziehen, Doppelklick oder Rechtsklick = löschen, "
-                                "kleinen Ring zwischen zwei Punkten ziehen = Abschnitt biegen (Doppelklick = gerade), Umschalt + Ziehen = Versatz." },
+        { "tip.customEdit",     "Edit the curve here, whichever curve is selected: click = add a point (up to 8), drag a point, double-click "
+                                "or right-click = delete, drag a small ring between two points = bend that part (double-click = straight), "
+                                "Shift + drag = offset. Editing a template makes your own version of it; the template itself stays.",
+                                "Kurve hier bearbeiten, egal welche gewählt ist: Klick = Punkt setzen (bis 8), Punkt ziehen, Doppelklick "
+                                "oder Rechtsklick = löschen, kleinen Ring zwischen zwei Punkten ziehen = Abschnitt biegen (Doppelklick = gerade), "
+                                "Umschalt + Ziehen = Versatz. Wer eine Vorlage bearbeitet, bekommt eine eigene Fassung; die Vorlage bleibt." },
         { "hint.customEdit",    "Click: add point · drag: move · double-click: delete · drag ring: bend · Shift + drag: offset",
                                 "Klick: Punkt setzen · Ziehen: verschieben · Doppelklick: löschen · Ring ziehen: biegen · Umschalt + Ziehen: Versatz" },
         { "label.viewCurve",    "CURVE",            "KURVE" },
@@ -144,7 +158,8 @@ const pb::i18n::Table& pb::i18n::pluginStrings()
                                 "Mix: wie tief die Kurve absenkt (0 % = gar nicht, 100 % = ganz)" },
         { "tip.band",           "Band: duck only below the band frequency, the highs stay",
                                 "Band: nur unterhalb der Band-Frequenz ducken, die Höhen bleiben" },
-        { "tip.bandHz",         "Band frequency: upper limit of the ducked range", "Band-Frequenz: obere Grenze des geduckten Bereichs" },
+        { "tip.bandHz",         "Band frequency: upper limit of the ducked range (drag the line, wheel = fine, double-click = default)",
+                                "Band-Frequenz: obere Grenze des geduckten Bereichs (Linie ziehen, Mausrad = fein, Doppelklick = Standard)" },
         { "tip.listen",         "Listen to the band: hear only the ducked frequency range",
                                 "Band abhören: nur den geduckten Frequenzbereich hören" },
 

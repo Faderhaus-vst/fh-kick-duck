@@ -17,7 +17,7 @@ include(kit/PbKit.cmake)
 pb_add_plugin(PbKickDuck
     NAME        "FH Kick Duck"
     CODE        Kdck
-    FRAME       metal
+    PRO
     CATEGORIES  Fx Dynamics
     SOURCES     Source/KickDuckDsp.cpp Source/Plugin.cpp
     DSP_SOURCES Source/KickDuckDsp.cpp

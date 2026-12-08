@@ -41,9 +41,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          Compress-Archive -Path "build/PbKickDuck_artefacts/Release/VST3/FH Kick Duck.vst3" -DestinationPath FHKickDuck.vst3.zip
+          Compress-Archive -Path "build/PbKickDuck_artefacts/Release/VST3/PB Kick Duck.vst3" -DestinationPath PbKickDuck.vst3.zip
           git fetch --force origin "refs/tags/${{ github.ref_name }}:refs/tags/${{ github.ref_name }}"
           $notes = (git tag -l --format='%(contents)' "${{ github.ref_name }}") -join "`n"
-          if ([string]::IsNullOrWhiteSpace($notes)) { $notes = "FH Kick Duck ${{ github.ref_name }}" }
+          if ([string]::IsNullOrWhiteSpace($notes)) { $notes = "PB Kick Duck ${{ github.ref_name }}" }
           Set-Content -Path notes.md -Value $notes -Encoding utf8
-          gh release create "${{ github.ref_name }}" FHKickDuck.vst3.zip --title "FH Kick Duck ${{ github.ref_name }}" --notes-file notes.md
+          gh release create "${{ github.ref_name }}" PbKickDuck.vst3.zip --title "PB Kick Duck ${{ github.ref_name }}" --notes-file notes.md

@@ -225,6 +225,9 @@ namespace pb
         //--- fertig ---------------------------------------------------------------------
         juce::AudioProcessorValueTreeState params;
 
+        /** Profi-Linie (FhPro.h): Sitzungsdaten des Editors (A/B, Undo), überleben das Schließen des Fensters. */
+        std::shared_ptr<void> proSession;
+
         float getAndResetInputPeak() noexcept  { return inputPeak.exchange (0.0f); }
         float getAndResetOutputPeak() noexcept { return outputPeak.exchange (0.0f); }
         double getProcessingSampleRate() const noexcept { return sampleRate; }
