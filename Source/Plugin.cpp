@@ -1,6 +1,7 @@
 #include "PbPlugin.h"
 #include "KickDuckDsp.h"
 #include "FhPro.h"
+#include "FhSmooth.h"
 
 using namespace juce;
 
@@ -1581,11 +1582,10 @@ namespace kdui
         /** Breite der Kopfzeile links, die BAND/LISTEN frei lassen müssen. */
         static constexpr float headerH = 24.0f, pad = 12.0f;
 
-        /** Spektren rechnen und glätten (Takt des Editors, 30 Hz): Anstieg ~10 ms, Abfall ~300 ms. */
-        void update()
+        /** Spektren rechnen und glätten (je Bild, dt = Sekunden seit dem letzten): Anstieg ~25 ms, Abfall ~300 ms. */
+        void update (double dt)
         {
-            constexpr float dt = 1.0f / 30.0f;
-            const float up = 1.0f - std::exp (-dt / 0.01f), down = 1.0f - std::exp (-dt / 0.3f);
+            const float up = pb::smooth::approach (dt, 25.0f), down = pb::smooth::approach (dt, 300.0f);
             analyse (processor.trackTap, track, up, down);
             showSidechain = processor.settings().trigger == KickDuckDsp::triggerAudio && processor.dsp.monitor.sidechainActive.load();
             if (showSidechain)
@@ -1648,12 +1648,11 @@ namespace kdui
             {
                 Path p;
                 const auto area = sc.reduced (1.0f, 4.0f).withTrimmedTop (12.0f);   // Platz für die Legende
+                std::vector<Point<float>> pts;
                 for (int i = 0; i < numPoints; ++i)
-                {
-                    const Point<float> pt (area.getX() + area.getWidth() * (float) i / (float) (numPoints - 1),
-                                           area.getBottom() - area.getHeight() * v[(size_t) i]);
-                    if (i == 0) p.startNewSubPath (pt); else p.lineTo (pt);
-                }
+                    pts.push_back ({ area.getX() + area.getWidth() * (float) i / (float) (numPoints - 1),
+                                     area.getBottom() - area.getHeight() * v[(size_t) i] });
+                pb::smooth::addCurve (p, pts);
                 if (closed)
                 {
                     p.lineTo (area.getRight(), sc.getBottom());
@@ -1819,22 +1818,20 @@ namespace kdui
 
             const float binHz = (float) (jmax (8000.0, tap.sampleRate.load()) / SpectrumTap::fftSize);
             constexpr int lastBin = SpectrumTap::fftSize / 2 - 1;
-            auto magAt = [&] (float bin)
-            {
-                const int b = jlimit (0, lastBin - 1, (int) bin);
-                const float t = jlimit (0.0f, 1.0f, bin - (float) b);
-                return fftData[(size_t) b] + t * (fftData[(size_t) b + 1] - fftData[(size_t) b]);
-            };
+            levels.resize ((size_t) numPoints);
             for (int i = 0; i < numPoints; ++i)
             {
-                // Punkt i deckt [f0, f1); schmaler als ein Bin: zwischen den Bins lesen, sonst Höchstwert
+                // Punkt i deckt [f0, f1); schmaler als ein Bin: weiche Kurve durch die Bins, sonst Höchstwert
                 const float f0 = fLo * std::pow (fHi / fLo, ((float) i - 0.5f) / (float) (numPoints - 1));
                 const float f1 = fLo * std::pow (fHi / fLo, ((float) i + 0.5f) / (float) (numPoints - 1));
-                float m = magAt (0.5f * (f0 + f1) / binHz);
-                for (int b = (int) std::ceil (f0 / binHz); b <= jmin (lastBin, (int) std::floor (f1 / binHz)); ++b)
-                    m = jmax (m, fftData[(size_t) b]);
+                const float m = pb::smooth::peakAt (fftData.data(), lastBin + 1, 0.5f * (f0 + f1) / binHz, f0 / binHz, f1 / binHz);
                 const float db = Decibels::gainToDecibels (m * 4.0f / (float) SpectrumTap::fftSize, -120.0f);
-                const float lv = jlimit (0.0f, 1.0f, (db - dbLo) / (dbHi - dbLo));
+                levels[(size_t) i] = jlimit (0.0f, 1.0f, (db - dbLo) / (dbHi - dbLo));
+            }
+            pb::smooth::gaussian (levels, 1.5f, scratch);
+            for (int i = 0; i < numPoints; ++i)
+            {
+                const float lv = levels[(size_t) i];
                 auto& v = shown[(size_t) i];
                 v = first ? lv : v + (lv - v) * (lv > v ? up : down);
             }
@@ -1843,6 +1840,7 @@ namespace kdui
         KickDuckProcessor& processor;
         pro::ParamRef hz;
         std::array<float, numPoints> track, side;
+        std::vector<float> levels, scratch;
         bool showSidechain = false, first = true;
         bool dragging = false, onChip = false, hoverLine = false, hoverChip = false;
         float startValue = 0.0f, startX = 0.0f;
@@ -1887,6 +1885,8 @@ namespace kdui
 
             layoutContent();
             tick();
+            bandPanel.update (0.0);
+            clock = std::make_unique<pb::smooth::FrameClock> (bandPanel, [this] (double dt) { bandPanel.update (dt); });
         }
 
     protected:
@@ -1923,7 +1923,6 @@ namespace kdui
             display.repaint();
             shapes.repaint();
             polarity.repaint();
-            bandPanel.update();
             mix.setActivityDb (-Decibels::gainToDecibels (jmax (1.0e-4f, processor.dsp.monitor.gain.load()), -100.0f));
 
             const String hint = display.isResultView() ? String() : "hint.customEdit";
@@ -1953,6 +1952,7 @@ namespace kdui
         BandPanel bandPanel;
         pro::GlowTag band, listen;
         String shownHint { "-" };
+        std::unique_ptr<pb::smooth::FrameClock> clock;   // zuletzt: wird zuerst gelöscht
     };
 }
 
