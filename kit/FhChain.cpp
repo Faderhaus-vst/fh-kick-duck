@@ -1165,6 +1165,17 @@ namespace pb::chain
         const int w = jlimit (minW, maxW, saved);
         setSize (w, w * designH / designW);
         startTimerHz (30);
+
+        // Strg+S/Cmd+S speichert das Ketten-Preset (auch aus dem eingebetteten Modul, die Taste steigt auf)
+        setWantsKeyboardFocus (true);
+    }
+
+    bool Shell::keyPressed (const KeyPress& key)
+    {
+        if (! pro::isSaveShortcut (key))
+            return false;
+        root->header.presets.save();
+        return true;
     }
 
     Shell::~Shell()

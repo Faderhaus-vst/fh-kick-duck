@@ -216,6 +216,8 @@ namespace pb::chain
 
         void resized() override;
         void paint (juce::Graphics&) override;
+        /** Strg+S/Cmd+S: Preset der Kette speichern (wie das Speichern-Symbol der Kopfzeile). */
+        bool keyPressed (const juce::KeyPress&) override;
 
     private:
         class Root;
